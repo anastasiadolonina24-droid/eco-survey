@@ -7,7 +7,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# --- Инициализация Firebase (работает и локально, и в облаке) ---
+# --- Инициализация Firebase ---
 if not firebase_admin._apps:
     key_content = os.getenv("FIREBASE_KEY")
     if key_content:
@@ -16,11 +16,11 @@ if not firebase_admin._apps:
     elif os.path.exists("serviceAccountKey.json"):
         cred = credentials.Certificate("serviceAccountKey.json")
     else:
-        st.error("Ошибка: Ключ Firebase не найден!")
+        st.error("❌ Ошибка: Ключ Firebase не найден!")
         st.stop()
     
     firebase_admin.initialize_app(cred)
-    db = firestore.client()
+    db = firestore.client()  # ВОТ ГДЕ СОЗДАЁТСЯ db!
 
 # --- Настройка страницы ---
 st.set_page_config(page_title="Опрос: Экопривычки", page_icon="♻️", layout="wide")
@@ -78,14 +78,14 @@ if submitted:
             "timestamp": datetime.utcnow()
         }
         try:
-            db.collection("responses").add(record)
+            db.collection("responses").add(record)  # db теперь определена!
             st.success("Спасибо! Ваш ответ сохранён.")
         except Exception as e:
             st.error(f"Ошибка сохранения: {e}")
 
-# --- Аналитика (для преподавателя) ---
+# --- Аналитика ---
 if st.checkbox("Показать аналитику (режим преподавателя)"):
-    docs = db.collection("responses").stream()
+    docs = db.collection("responses").stream()  # db работает!
     data = [doc.to_dict() for doc in docs]
     
     if not data:
@@ -119,6 +119,7 @@ if st.checkbox("Показать аналитику (режим преподав
             fig4 = px.bar(by_city, x="city", y="readiness", title="Среднее по городам")
             st.plotly_chart(fig4, use_container_width=True)
         
-        # Экспорт в CSV
+        # Экспорт
         csv = df.to_csv(index=False).encode("utf-8")
         st.download_button("Скачать данные (CSV)", csv, "eco_responses.csv", "text/csv")
+        
