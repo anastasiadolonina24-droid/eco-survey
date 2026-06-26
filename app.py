@@ -1,25 +1,32 @@
+import os
+import json
+from datetime import datetime
 import firebase_admin
 from firebase_admin import credentials, firestore
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from datetime import datetime
-import os
+
+# --- Инициализация Firebase (работает и локально, и в облаке) ---
+if not firebase_admin._apps:
+    key_content = os.getenv("FIREBASE_KEY")
+    if key_content:
+        # Если ключ есть в настройках облака Streamlit
+        cred_dict = json.loads(key_content)
+        cred = credentials.Certificate(cred_dict)
+    # Если ключа в облаке нет, пытаемся найти файл (для локального запуска)
+    elif os.path.exists("serviceAccountKey.json"):
+        cred = credentials.Certificate("serviceAccountKey.json")
+    # Если ничего не нашли — выдаем ошибку
+    else:
+        st.error("❌ Ошибка: Ключ Firebase не найден ни в Secrets, ни в файле!")
+        st.stop()
+
+    firebase_admin.initialize_app(cred)
+    db = firestore.client()
 
 # --- Настройка страницы ---
 st.set_page_config(page_title="Опрос: Экопривычки", page_icon="♻️", layout="wide")
-
-# --- Инициализация Firebase (один раз за сессию) ---
-KEY_PATH = os.getenv("FIREBASE_KEY", "serviceAccountKey.json")
-
-if not firebase_admin._apps:
-    if not os.path.exists(KEY_PATH):
-        st.error("Ошибка: файл serviceAccountKey.json не найден.")
-        st.stop()
-    cred = credentials.Certificate(KEY_PATH)
-    firebase_admin.initialize_app(cred)
-
-db = firestore.client()
 
 # --- Заголовок ---
 st.title("♻️ Экологические привычки в быту")
