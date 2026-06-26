@@ -8,6 +8,8 @@ import pandas as pd
 import plotly.express as px
 
 # --- 1. ИНИЦИАЛИЗАЦИЯ FIREBASE ---
+db = None  # Инициализируем переменную заранее
+
 if not firebase_admin._apps:
     key_content = os.getenv("FIREBASE_KEY")
     
@@ -23,7 +25,12 @@ if not firebase_admin._apps:
         st.stop()
 
     firebase_admin.initialize_app(cred)
-    db = firestore.client()  # Переменная db создана глобально
+    db = firestore.client()  # Теперь db будет доступна глобально
+
+# Проверяем, что db инициализирована
+if db is None:
+    st.error("❌ Ошибка инициализации базы данных!")
+    st.stop()
 
 # --- 2. НАСТРОЙКА СТРАНИЦЫ ---
 st.set_page_config(page_title="Опрос: Экопривычки", page_icon="♻️", layout="wide")
@@ -77,39 +84,44 @@ if submitted:
 # --- 5. АНАЛИТИКА ---
 if st.checkbox("Показать аналитику (режим преподавателя)"):
     st.header("📊 Панель аналитики")
-    docs = db.collection("responses").stream()
-    data = [doc.to_dict() for doc in docs]
+    
+    try:
+        docs = db.collection("responses").stream()
+        data = [doc.to_dict() for doc in docs]
 
-    if not data:
-        st.info("Пока нет ответов.")
-    else:
-        df = pd.DataFrame(data)
-        df["timestamp"] = pd.to_datetime(df["timestamp"])
+        if not data:
+            st.info("Пока нет ответов.")
+        else:
+            df = pd.DataFrame(data)
+            df["timestamp"] = pd.to_datetime(df["timestamp"])
 
-        st.subheader(f"Всего ответов: {len(df)}")
-        st.dataframe(df.head(20))
+            st.subheader(f"Всего ответов: {len(df)}")
+            st.dataframe(df.head(20))
 
-        c1, c2 = st.columns(2)
+            c1, c2 = st.columns(2)
 
-        with c1:
-            st.subheader("Частота сортировки мусора")
-            fig1 = px.histogram(df, x="sorting", title="Сортировка мусора")
-            st.plotly_chart(fig1, use_container_width=True)
+            with c1:
+                st.subheader("Частота сортировки мусора")
+                fig1 = px.histogram(df, x="sorting", title="Сортировка мусора")
+                st.plotly_chart(fig1, use_container_width=True)
 
-            st.subheader("Способ передвижения")
-            fig2 = px.pie(df, names="transport", title="Транспорт")
-            st.plotly_chart(fig2, use_container_width=True)
+                st.subheader("Способ передвижения")
+                fig2 = px.pie(df, names="transport", title="Транспорт")
+                st.plotly_chart(fig2, use_container_width=True)
 
-        with c2:
-            st.subheader("Готовность жить экологичнее")
-            fig3 = px.histogram(df, x="readiness", nbins=10, title="Распределение оценок (1-10)")
-            st.plotly_chart(fig3, use_container_width=True)
+            with c2:
+                st.subheader("Готовность жить экологичнее")
+                fig3 = px.histogram(df, x="readiness", nbins=10, title="Распределение оценок (1-10)")
+                st.plotly_chart(fig3, use_container_width=True)
 
-            st.subheader("Средняя готовность по городам")
-            by_city = df.groupby("city")["readiness"].mean().reset_index()
-            fig4 = px.bar(by_city, x="city", y="readiness", title="Среднее по городам")
-            st.plotly_chart(fig4, use_container_width=True)
+                st.subheader("Средняя готовность по городам")
+                by_city = df.groupby("city")["readiness"].mean().reset_index()
+                fig4 = px.bar(by_city, x="city", y="readiness", title="Среднее по городам")
+                st.plotly_chart(fig4, use_container_width=True)
 
-        # Экспорт
-        csv = df.to_csv(index=False).encode("utf-8")
-        st.download_button("Скачать данные (CSV)", csv, "eco_responses.csv", "text/csv")
+            # Экспорт
+            csv = df.to_csv(index=False).encode("utf-8")
+            st.download_button("Скачать данные (CSV)", csv, "eco_responses.csv", "text/csv")
+    
+    except Exception as e:
+        st.error(f"Ошибка загрузки аналитики: {e}")
